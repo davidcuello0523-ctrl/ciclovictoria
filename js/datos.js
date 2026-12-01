@@ -79,6 +79,8 @@ async function sincronizarConNube() {
       if (local !== null) subir(clave, local);
     }
   }
+  const productos = leerLocal(CLAVES.productos, null);
+  if (Array.isArray(productos) && productos.length) subir(CLAVE_CATALOGO_PUBLICO, generarCatalogoPublico(productos));
 }
 
 export function borrarLocal(clave, tipo = "local") {
