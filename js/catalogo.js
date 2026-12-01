@@ -10,7 +10,7 @@ import {
   ordenarProductos, sincronizarDesdeAlmacen, normalizarTexto, TEXTO_ESTADO
 } from "./datos.js";
 import { abrirEscaner } from "./qr.js";
-import { obtenerSesion, esAdmin, cerrarSesion, nombreCortoDe } from "./auth.js";
+import { obtenerSesion, esAdmin, esEmpleado, cerrarSesion, nombreCortoDe } from "./auth.js";
 import { iniciarHeader, crearFichaUsuario } from "./header.js";
 import {
   el, icono, crearLogo, crearIconoBici, iniciarTema, animarEntrada, toast, confirmar,
@@ -84,6 +84,11 @@ async function iniciar() {
         } }
       ]
     }));
+  }
+  if (esEmpleado(sesion)) {
+    const boton = $("#boton-ingresar");
+    boton.querySelector(".texto-ingresar").textContent = "Panel empleados";
+    boton.href = "empleado.html";
   }
   const ingresar = $("#boton-ingresar");
   header = iniciarHeader({

@@ -10,13 +10,13 @@ import {
   CATEGORIAS_MOTO, PATRON_MOTO, CATEGORIAS_CON_RIN, RINES_VALIDOS, COLORES_CONOCIDOS,
   CATEGORIAS_CON_SERIAL, GARANTIA_POR_CATEGORIA, CLAVES, LIMITE_ALMACENAMIENTO_MB,
   PREFIJO_COTIZACION, VALIDEZ_COTIZACION_DIAS, DATOS_TIENDA_INICIALES,
-  DIAS_GARANTIA_POR_VENCER, PREFIJO_ORDEN, ESTADOS_TALLER, ESTADOS_TALLER_FINALES
+  DIAS_GARANTIA_POR_VENCER, PREFIJO_ORDEN, ESTADOS_TALLER, ESTADOS_TALLER_FINALES, ROLES
 } from "./config.js";
 import {
   REGLA_IVA, PORCENTAJE_IVA, ivaPorCategoria, precioBase, precioFinal, precioSinIva, baseParaPrecioFinal,
-  redondearArriba, quitarIva, ivaIncluidoEn, ivaAparteSobre
+  redondearArriba, quitarIva, ivaIncluidoEn, ivaAparteSobre, llevaIva
 } from "./precios.js";
-import { CLAVES_NUBE, CLAVE_CATALOGO_PUBLICO, nubeConfigurada, subir, bajarTodo, bajarCatalogoPublico } from "./nube.js";
+import { CLAVES_NUBE, CLAVE_CATALOGO_PUBLICO, CLAVE_CATALOGO_EMPLEADOS, nubeConfigurada, subir, bajarTodo, bajarCatalogoPublico } from "./nube.js";
 
 // =========================================================
 // Almacenamiento seguro (siempre con try/catch)
@@ -50,7 +50,8 @@ export function guardarLocal(clave, valor, tipo = "local") {
     almacen.setItem(clave, JSON.stringify(valor));
     if (tipo === "local" && CLAVES_NUBE.includes(clave) && hayAdminConectado()) {
       subir(clave, valor);
-      if (clave === CLAVES.productos) subir(CLAVE_CATALOGO_PUBLICO, generarCatalogoPublico(valor));
+      if (clave === CLAVES.productos) publicarCatalogos(valor);
+      if (clave === CLAVES.configuracion) publicarCatalogoEmpleados(leerLocal(CLAVES.productos, null));
     }
     return true;
   } catch (error) {
@@ -61,7 +62,17 @@ export function guardarLocal(clave, valor, tipo = "local") {
 
 /** Solo un administrador conectado sube a la nube (los visitantes únicamente leen) */
 function hayAdminConectado() {
-  return Boolean(leerLocal(CLAVES.sesion, null, "sesion") ?? leerLocal(CLAVES.sesion, null, "local"));
+  const sesion = leerLocal(CLAVES.sesion, null, "sesion") ?? leerLocal(CLAVES.sesion, null, "local");
+  return sesion?.rol === ROLES.ADMIN;
+}
+
+function publicarCatalogos(productos) {
+  subir(CLAVE_CATALOGO_PUBLICO, generarCatalogoPublico(productos));
+  publicarCatalogoEmpleados(productos);
+}
+
+function publicarCatalogoEmpleados(productos) {
+  if (Array.isArray(productos) && productos.length) subir(CLAVE_CATALOGO_EMPLEADOS, generarCatalogoEmpleados(productos));
 }
 
 /**
@@ -80,7 +91,7 @@ async function sincronizarConNube() {
     }
   }
   const productos = leerLocal(CLAVES.productos, null);
-  if (Array.isArray(productos) && productos.length) subir(CLAVE_CATALOGO_PUBLICO, generarCatalogoPublico(productos));
+  if (Array.isArray(productos) && productos.length) publicarCatalogos(productos);
 }
 
 export function borrarLocal(clave, tipo = "local") {
@@ -768,6 +779,17 @@ export function generarCatalogoPublico(lista = estado.productos) {
   return { generado: ahora(), total: productos.length, productos };
 }
 
+export function generarCatalogoEmpleados(lista = estado.productos) {
+  const productos = lista.map(p => ({
+    ...productoPublico(p),
+    stock: Number(p.stock) || 0,
+    aplicaIva: llevaIva(p),
+    precioPublico: precioFinal(p, "publico"),
+    precioMayor: p.precioMayorBase ? precioFinal(p, "mayor") : null
+  }));
+  return { generado: ahora(), tienda: obtenerConfiguracion().tienda, total: productos.length, productos };
+}
+
 /**
  * Datos para la vista pública, en este orden:
  * 1) el inventario guardado en este navegador (el administrador ve sus cambios al instante);
@@ -1357,7 +1379,7 @@ function entradaCotizacion(admin, descripcion, detalle = "") {
   return { id: generarId(), fecha: ahora(), descripcion, detalle, admin: admin?.nombre ?? "Sistema" };
 }
 
-export function crearCotizacion({ cliente, validezDias = VALIDEZ_COTIZACION_DIAS, observaciones = "", items, descuentoGeneral = 0, tipoPrecio = "publico" }, admin) {
+export function crearCotizacion({ cliente, validezDias = VALIDEZ_COTIZACION_DIAS, observaciones = "", items, descuentoGeneral = 0, tipoPrecio = "publico", origenEmpleado = null }, admin) {
   if (!items?.length) throw new ErrorDatos("El carrito está vacío.", "validacion");
   if (!limpiarTexto(cliente?.nombre)) throw new ErrorDatos("El nombre del cliente es obligatorio.", "validacion");
   const consecutivo = obtenerConfiguracion().consecutivoCotizacion + 1;
@@ -1378,6 +1400,7 @@ export function crearCotizacion({ cliente, validezDias = VALIDEZ_COTIZACION_DIAS
     totales: resumenTotales(copia, descuentoGeneral, REGLA_IVA.redondeado),
     estado: "Borrador",
     stockDescontado: false,
+    ...(origenEmpleado ? { origenEmpleado } : {}),
     admin: admin?.nombre ?? "", usuario: admin?.usuario ?? "",
     creado: fecha, actualizado: fecha,
     historial: [entradaCotizacion(admin, "Creó la cotización", `${copia.length} ítem${copia.length === 1 ? "" : "s"}`)]

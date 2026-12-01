@@ -31,6 +31,19 @@ create table if not exists public.codigos_recuperacion (
   hash    text not null
 );
 
+create table if not exists public.empleados (
+  usuario text primary key,
+  correo  text not null unique
+);
+insert into public.empleados (usuario, correo) values
+  ('empleado', 'empleado@ciclovictoria.app')
+on conflict (usuario) do nothing;
+
+create or replace function public.es_empleado() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from empleados where correo = auth.jwt() ->> 'email');
+$$;
+
 create or replace function public.es_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from administradores where correo = auth.jwt() ->> 'email');
@@ -54,6 +67,22 @@ drop policy if exists "publico lee el catalogo" on public.datos;
 create policy "publico lee el catalogo" on public.datos
   for select to anon, authenticated using (clave = 'catalogo_publico');
 
+alter table public.empleados enable row level security;
+
+drop policy if exists "empleados leen precios y cotizaciones" on public.datos;
+create policy "empleados leen precios y cotizaciones" on public.datos
+  for select to authenticated using (public.es_empleado() and clave in ('catalogo_empleados', 'cotizaciones_empleados'));
+
+drop policy if exists "empleados crean cotizaciones" on public.datos;
+create policy "empleados crean cotizaciones" on public.datos
+  for insert to authenticated with check (public.es_empleado() and clave = 'cotizaciones_empleados');
+
+drop policy if exists "empleados editan cotizaciones" on public.datos;
+create policy "empleados editan cotizaciones" on public.datos
+  for update to authenticated
+  using (public.es_empleado() and clave = 'cotizaciones_empleados')
+  with check (public.es_empleado() and clave = 'cotizaciones_empleados');
+
 -- ---------- Contraseñas ----------
 
 -- Un admin conectado le pone contraseña nueva a otro admin.
@@ -63,7 +92,9 @@ begin
   if not public.es_admin() then raise exception 'Solo un administrador puede restablecer contraseñas.'; end if;
   if length(p_nueva) < 6 then raise exception 'La contraseña debe tener al menos 6 caracteres.'; end if;
   update auth.users set encrypted_password = crypt(p_nueva, gen_salt('bf')), updated_at = now()
-   where email = (select correo from administradores where usuario = p_usuario);
+   where email = coalesce(
+     (select correo from administradores where usuario = p_usuario),
+     (select correo from empleados where usuario = p_usuario));
   if not found then raise exception 'Ese usuario no existe en Supabase.'; end if;
 end $$;
 

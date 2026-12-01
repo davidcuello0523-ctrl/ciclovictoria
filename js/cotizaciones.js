@@ -13,6 +13,9 @@ import {
   itemsConSerial, serialesDeProducto, validarSerialesVenta, buscarPorReferencia, reglaIvaDe
 } from "./datos.js";
 import { abrirEscaner } from "./qr.js";
+import { generarPDFCotizacion } from "./pdf-cotizacion.js";
+import { CLAVE_COTIZACIONES_EMPLEADOS, bajarClave } from "./nube.js";
+export { generarPDFCotizacion };
 import {
   el, icono, botonIcono, toast, confirmar, abrirModal, estadoVacio, crearHistorial, imagenProducto,
   formatoCOP, formatoNumero, formatoPorcentaje, prefiereMenosMovimiento, conRetraso,
@@ -79,6 +82,7 @@ export function iniciarCotizaciones(opciones) {
   construirCarrito();
   construirSeccion();
   pintarCarrito();
+  cargarCotizacionesEmpleados();
 }
 
 function guardarCarrito() {
@@ -429,6 +433,14 @@ const filtros = { texto: "", estado: "", desde: "", hasta: "" };
 
 function construirSeccion() {
   dom.lista = el("div", { class: "lista-cotizaciones" });
+  dom.empleados = el("div", { class: "cotizaciones-empleados", style: { marginTop: "16px" } });
+  dom.empleados.addEventListener("click", e => {
+    const boton = e.target.closest("[data-accion-empleado]");
+    if (!boton) return;
+    const c = cotizacionesEmpleados.find(x => x.id === boton.closest("[data-id]").dataset.id);
+    if (boton.dataset.accionEmpleado === "pdf") generarPDFCotizacion(c).save(`${c.numero}.pdf`);
+    if (boton.dataset.accionEmpleado === "importar") importarCotizacionEmpleado(c);
+  });
   dom.contadorCot = el("span", { class: "contador-resultados", "aria-live": "polite" });
   dom.buscador = el("input", { type: "search", id: "buscar-cotizacion", placeholder: "Buscar por número, cliente o teléfono", autocomplete: "off" });
   const selectEstado = el("select", { id: "filtro-estado-cot", class: "entrada" },
@@ -458,6 +470,7 @@ function construirSeccion() {
       el("div", { class: "campo" }, el("label", { for: "filtro-estado-cot" }, "Estado"), selectEstado),
       el("div", { class: "campo" }, el("label", { for: "filtro-desde" }, "Desde"), desde),
       el("div", { class: "campo" }, el("label", { for: "filtro-hasta" }, "Hasta"), hasta)),
+    dom.empleados,
     el("div", { class: "barra-resultados", style: { marginTop: "16px" } }, dom.contadorCot),
     dom.lista);
 
@@ -474,6 +487,61 @@ function construirSeccion() {
     const id = e.target.closest("[data-id]").dataset.id;
     cambiarEstado(id, e.target.value);
   });
+}
+
+let cotizacionesEmpleados = [];
+
+async function cargarCotizacionesEmpleados() {
+  try {
+    const registro = await bajarClave(CLAVE_COTIZACIONES_EMPLEADOS);
+    cotizacionesEmpleados = Array.isArray(registro?.lista) ? registro.lista : [];
+  } catch (e) {
+    console.warn("[Nube] No se pudieron bajar las cotizaciones de empleados:", e.message);
+    cotizacionesEmpleados = [];
+  }
+  pintarCotizacionesEmpleados();
+}
+
+function pintarCotizacionesEmpleados() {
+  if (!dom.empleados) return;
+  const importadas = new Set(obtenerCotizaciones().map(c => c.origenEmpleado).filter(Boolean));
+  const pendientes = cotizacionesEmpleados.filter(c => !importadas.has(c.numero));
+  const actualizar = el("button", { type: "button", class: "boton boton-secundario boton-pequeno", onclick: cargarCotizacionesEmpleados }, "Actualizar");
+  if (!pendientes.length) {
+    dom.empleados.replaceChildren(el("div", { class: "barra-resultados" },
+      el("span", { class: "texto-suave" }, "No hay cotizaciones nuevas de empleados."), actualizar));
+    return;
+  }
+  dom.empleados.replaceChildren(
+    el("div", { class: "barra-resultados" }, el("h2", { style: { fontSize: "18px" } }, `Cotizaciones de empleados (${pendientes.length})`), actualizar),
+    el("div", { class: "tarjeta tabla-cotizaciones-contenedor" },
+      el("table", { class: "tabla-simple tabla-cotizaciones" },
+        el("thead", {}, el("tr", {},
+          el("th", {}, "Número"), el("th", {}, "Cliente"), el("th", {}, "Fecha"), el("th", { class: "num" }, "Total"),
+          el("th", {}, "Hecha por"), el("th", {}, el("span", { class: "solo-lector" }, "Acciones")))),
+        el("tbody", {}, pendientes.map(c => el("tr", { dataset: { id: c.id } },
+          el("td", { "data-titulo": "Número" }, el("strong", {}, c.numero)),
+          el("td", { "data-titulo": "Cliente" }, el("div", { style: { fontWeight: 600 } }, c.cliente.nombre),
+            c.cliente.telefono ? el("div", { class: "texto-suave" }, c.cliente.telefono) : null,
+            c.tipoPrecio === "mayorista" ? el("span", { class: "chip chip-negro" }, "Por mayor") : null),
+          el("td", { "data-titulo": "Fecha" }, fechaCorta(c.fecha), el("div", { class: "texto-suave" }, `Vence ${fechaCorta(c.venceEl)}`)),
+          el("td", { class: "num", "data-titulo": "Total" }, el("strong", {}, formatoCOP(c.totales.total))),
+          el("td", { "data-titulo": "Hecha por" }, c.admin),
+          el("td", { class: "acciones-fila" },
+            botonIcono("descargar", `PDF de ${c.numero}`, { class: "pequeno", dataset: { accionEmpleado: "pdf" } }),
+            el("button", { type: "button", class: "boton boton-acento boton-pequeno", dataset: { accionEmpleado: "importar" } }, "Pasar a mis cotizaciones"))))))));
+}
+
+function importarCotizacionEmpleado(c) {
+  const items = c.items.map(i => ({ ...i, costo: obtenerProducto(i.productoId)?.costo ?? null }));
+  const nota = `Cotización ${c.numero} hecha por ${c.admin}.`;
+  intentar(() => crearCotizacion({
+    cliente: c.cliente, validezDias: c.validezDias, items, descuentoGeneral: 0, tipoPrecio: c.tipoPrecio,
+    observaciones: c.observaciones ? `${c.observaciones}
+${nota}` : nota, origenEmpleado: c.numero
+  }, admin), `${c.numero} pasada a tus cotizaciones.`);
+  pintarCotizacionesEmpleados();
+  pintarCotizaciones();
 }
 
 function filtrarCotizaciones() {
@@ -765,43 +833,6 @@ async function borrarCotizacion(id) {
 // =========================================================
 // PDF para el cliente (sin costos ni márgenes)
 // =========================================================
-
-export function generarPDFCotizacion(cotizacion) {
-  const { doc, ancho, margen } = nuevoPDF({ titulo: "COTIZACIÓN", numero: cotizacion.numero, tienda: obtenerConfiguracion().tienda });
-
-  let y = cuadroPDF(doc, {
-    x: margen, y: 42, ancho: ancho - margen * 2,
-    columnas: [
-      [["Cliente", cotizacion.cliente.nombre], ["Teléfono", cotizacion.cliente.telefono], ["CC / NIT", cotizacion.cliente.documento]],
-      [["Emitida", fechaPDF(cotizacion.fecha)], ["Válida hasta", fechaPDF(cotizacion.venceEl)], ["Atendió", cotizacion.admin],
-        ...(cotizacion.tipoPrecio === "mayorista" ? [["Precios", "Al por mayor"]] : [])]
-    ]
-  });
-
-  const { lineas } = calcularTotales(cotizacion.items, cotizacion.descuentoGeneral, reglaIvaDe(cotizacion));
-  y = tablaPDF(doc, {
-    y: y + 6, margen,
-    cabecera: ["Ref.", "Producto", "Cant.", "Precio und", "Desc.", "Subtotal"],
-    filas: cotizacion.items.map((i, n) => [
-      pdfTexto(i.referencia), pdfTexto(i.nombre), formatoNumero(i.cantidad), pdfCOP(i.precio),
-      i.descuento ? `${i.descuento} %` : "—", pdfCOP(lineas[n].neto)
-    ]),
-    columnas: { 0: { cellWidth: 22 }, 2: { halign: "right", cellWidth: 14 }, 3: { halign: "right", cellWidth: 28 }, 4: { halign: "right", cellWidth: 15 }, 5: { halign: "right", cellWidth: 30 } }
-  });
-
-  if (y > doc.internal.pageSize.getHeight() - 60) { doc.addPage(); y = 20; }
-  y = totalesPDF(doc, y + 8, cotizacion.totales, { ancho, margen });
-
-  if (cotizacion.observaciones) {
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.text("Observaciones", margen, y + 2);
-    doc.setFont("helvetica", "normal");
-    doc.text(doc.splitTextToSize(pdfTexto(cotizacion.observaciones), ancho - margen * 2), margen, y + 7);
-  }
-  piePDF(doc, `Precios en pesos colombianos. Cotización válida hasta el ${fechaPDF(cotizacion.venceEl)}, sujeta a disponibilidad de inventario.`);
-  return doc;
-}
 
 function descargarPDF(id) {
   const c = obtenerCotizacion(id);

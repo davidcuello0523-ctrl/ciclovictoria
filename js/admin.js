@@ -1179,8 +1179,8 @@ function pintarPerfil() {
   const [repetirOtro, campoRepetirOtro] = campoTexto("reset-repetir", "Repite la nueva contraseña", { type: "password", autocomplete: "new-password" });
   const errorOtro = el("p", { class: "campo-error", role: "alert" });
   const formOtro = el("form", { class: "form-grilla", novalidate: true },
-    el("p", { class: "ancho-completo texto-suave" }, "Si otro administrador olvidó su contraseña, ponle una nueva aquí. No hace falta saber la anterior."),
-    el("div", { class: "ancho-completo campo" }, el("label", { for: "reset-usuario" }, "Administrador"), elegido),
+    el("p", { class: "ancho-completo texto-suave" }, "Si otro administrador o el empleado olvidó su contraseña, ponle una nueva aquí. No hace falta saber la anterior."),
+    el("div", { class: "ancho-completo campo" }, el("label", { for: "reset-usuario" }, "Usuario"), elegido),
     campoNuevaOtro, campoRepetirOtro,
     el("div", { class: "ancho-completo" }, errorOtro,
       el("button", { type: "submit", class: "boton boton-primario" }, "Restablecer contraseña")));

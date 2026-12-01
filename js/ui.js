@@ -652,7 +652,7 @@ export function crearTarjetaProducto(producto, { rol = "cliente", indice = 0 } =
     el("div", { class: "tp-chips" }, chipsProducto(producto)),
     esAdmin && !producto.visibleCatalogo ? el("span", { class: "chip", style: { alignSelf: "flex-start" } }, icono("ojoTachado", { width: 12, height: 12 }), "Oculto en catálogo") : null);
 
-  const lateral = esAdmin ? lateralAdmin(producto, estado) : lateralCliente(estado);
+  const lateral = esAdmin ? lateralAdmin(producto, estado) : rol === "empleado" ? lateralEmpleado(producto, estado) : lateralCliente(estado);
 
   const toggle = el("button", {
     type: "button", class: "tp-toggle", id: idBoton,
@@ -717,6 +717,24 @@ function lateralAdmin(producto, estado) {
       el("div", {}, el("dt", {}, "Al público"), el("dd", { class: "precio-celda" }, precio, notaIva(producto, publico))),
       el("div", {}, el("dt", {}, "Stock"), el("dd", {}, `${formatoNumero(producto.stock)} und`)),
       el("div", {}, el("dt", {}, "Margen"), el("dd", { class: "margen-celda" }, chipMargen(margen, margenMinimoPara(producto.categoria))))),
+    el("div", { class: "tp-compra" }, cantidad,
+      el("button", { type: "button", class: "boton boton-acento", dataset: { action: "agregar" }, disabled: agotado }, icono("carrito"), "Agregar")));
+}
+
+function lateralEmpleado(producto, estado) {
+  const publico = producto.precioPublico;
+  const mayor = producto.precioMayor;
+  const agotado = estado === "agotado" || !publico;
+  const cantidad = el("div", { class: "cantidad" },
+    el("button", { type: "button", "aria-label": "Restar una unidad", dataset: { action: "menos" }, disabled: true }, "−"),
+    el("input", { type: "number", min: 1, max: producto.stock || 1, value: 1, "aria-label": "Cantidad", disabled: agotado, class: "cantidad-valor" }),
+    el("button", { type: "button", "aria-label": "Sumar una unidad", dataset: { action: "mas" }, disabled: agotado || producto.stock <= 1 }, "+"));
+
+  return el("div", { class: "tp-lateral" },
+    el("dl", { class: "tp-precios" },
+      el("div", {}, el("dt", {}, "Al por mayor"), el("dd", { class: "precio-mayorista" }, mayor ? formatoCOP(mayor) : "—", notaIva(producto, mayor))),
+      el("div", {}, el("dt", {}, "Al público"), el("dd", { class: "precio-celda" }, el("span", { class: "tp-precio-principal" }, publico ? formatoCOP(publico) : "Sin precio"), notaIva(producto, publico))),
+      el("div", {}, el("dt", {}, "Stock"), el("dd", {}, `${formatoNumero(producto.stock)} und`))),
     el("div", { class: "tp-compra" }, cantidad,
       el("button", { type: "button", class: "boton boton-acento", dataset: { action: "agregar" }, disabled: agotado }, icono("carrito"), "Agregar")));
 }

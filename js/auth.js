@@ -99,6 +99,29 @@ export function esAdmin(sesion = obtenerSesion()) {
   return sesion?.rol === ROLES.ADMIN;
 }
 
+export function esEmpleado(sesion = obtenerSesion()) {
+  return sesion?.rol === ROLES.EMPLEADO;
+}
+
+export function paginaDeInicio(sesion = obtenerSesion()) {
+  if (esAdmin(sesion)) return "admin.html";
+  if (esEmpleado(sesion)) return "empleado.html";
+  return null;
+}
+
+export function protegerEmpleado() {
+  const sesion = obtenerSesion();
+  if (esAdmin(sesion)) {
+    window.location.replace("admin.html");
+    return null;
+  }
+  if (!esEmpleado(sesion)) {
+    window.location.replace("login.html");
+    return null;
+  }
+  return sesion;
+}
+
 /** Datos mínimos del administrador para el historial */
 export function adminActual() {
   const s = obtenerSesion();
@@ -117,7 +140,7 @@ export async function cerrarSesion(destino = "index.html") {
 export function protegerAdmin() {
   const sesion = obtenerSesion();
   if (!esAdmin(sesion)) {
-    window.location.replace("login.html");
+    window.location.replace(esEmpleado(sesion) ? "empleado.html" : "login.html");
     return null;
   }
   return sesion;

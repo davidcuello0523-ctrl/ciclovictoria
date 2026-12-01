@@ -83,7 +83,7 @@ export const DOMINIO_USUARIOS = "ciclovictoria.app";
 
 // ---------- Usuarios ----------
 // Las contraseñas viven en Supabase Auth (Authentication → Users), no en el código.
-export const ROLES = { ADMIN: "admin", CLIENTE: "cliente" };
+export const ROLES = { ADMIN: "admin", EMPLEADO: "empleado", CLIENTE: "cliente" };
 export const USUARIOS = [
   {
     usuario: "pacho",
@@ -102,6 +102,12 @@ export const USUARIOS = [
     nombre: "Marleny",
     nombreCorto: "Marleny",
     rol: ROLES.ADMIN
+  },
+  {
+    usuario: "empleado",
+    nombre: "Empleado",
+    nombreCorto: "Empleado",
+    rol: ROLES.EMPLEADO
   }
 ];
 export const MAX_INTENTOS_LOGIN = 5;
@@ -182,6 +188,7 @@ export const CLAVES = {
   preferencias: "cv_preferencias",
   configuracion: "cv_configuracion",
   carrito: "cv_carrito",
+  carritoEmpleado: "cv_carrito_empleado",
   cotizaciones: "cv_cotizaciones",
   seriales: "cv_seriales",
   garantias: "cv_garantias",
@@ -210,6 +217,7 @@ export const SERVICIOS_TALLER = [
 // ---------- Cotizaciones ----------
 export const PREFIJO_COTIZACION = "COT-";
 export const VALIDEZ_COTIZACION_DIAS = 8;
+export const PREFIJO_COTIZACION_EMPLEADO = "COT-E";
 export const ESTADOS_COTIZACION = ["Borrador", "Enviada", "Aprobada", "Rechazada", "Vencida"];
 
 // Datos de la tienda para los PDF (editables desde Perfil)

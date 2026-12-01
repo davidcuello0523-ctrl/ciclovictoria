@@ -14,6 +14,8 @@ export const CLAVES_NUBE = [
   CLAVES.cotizaciones, CLAVES.seriales, CLAVES.garantias, CLAVES.ordenes
 ];
 export const CLAVE_CATALOGO_PUBLICO = "catalogo_publico";
+export const CLAVE_CATALOGO_EMPLEADOS = "catalogo_empleados";
+export const CLAVE_COTIZACIONES_EMPLEADOS = "cotizaciones_empleados";
 
 export const nubeConfigurada = () => Boolean(SUPABASE_URL && SUPABASE_CLAVE_PUBLICA);
 
@@ -73,4 +75,19 @@ export async function bajarCatalogoPublico() {
   if (!sb) return null;
   const { data, error } = await sb.from("datos").select("valor").eq("clave", CLAVE_CATALOGO_PUBLICO).maybeSingle();
   return error ? null : data?.valor ?? null;
+}
+
+export async function bajarClave(clave) {
+  const sb = await cliente();
+  if (!sb) throw new Error("La nube no está configurada.");
+  const { data, error } = await sb.from("datos").select("valor").eq("clave", clave).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.valor ?? null;
+}
+
+export async function guardarClave(clave, valor) {
+  const sb = await cliente();
+  if (!sb) throw new Error("La nube no está configurada.");
+  const { error } = await sb.from("datos").upsert({ clave, valor, actualizado: new Date().toISOString() });
+  if (error) throw new Error(error.message);
 }

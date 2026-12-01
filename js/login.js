@@ -4,7 +4,7 @@
 // bloqueo tras 5 intentos, "Recordarme" y recuperar contraseña.
 // =========================================================
 
-import { iniciarSesion, obtenerSesion, esAdmin, estadoBloqueo, recuperarContrasena } from "./auth.js";
+import { iniciarSesion, obtenerSesion, paginaDeInicio, estadoBloqueo, recuperarContrasena } from "./auth.js";
 import { crearIconoBici, icono } from "./ui.js";
 
 const $ = s => document.querySelector(s);
@@ -15,8 +15,8 @@ const mensajeError = $("#login-error");
 const botonIngresar = $("#boton-ingresar");
 const botonVer = $("#ver-contrasena");
 
-// Si ya hay un administrador conectado, va directo al panel
-if (esAdmin(obtenerSesion())) window.location.replace("admin.html");
+const destinoGuardado = paginaDeInicio(obtenerSesion());
+if (destinoGuardado) window.location.replace(destinoGuardado);
 
 // Bicicleta que se dibuja trazo a trazo
 $("#logo-animado").replaceWith(crearIconoBici({ animado: true }));
@@ -82,7 +82,7 @@ form.addEventListener("submit", async evento => {
     const resultado = await iniciarSesion(usuario, contrasena, $("#recordarme").checked);
     if (resultado.ok) {
       botonIngresar.textContent = `¡Hola, ${resultado.sesion.nombre.split(" ")[0]}!`;
-      window.location.href = "admin.html";
+      window.location.href = paginaDeInicio(resultado.sesion);
       return;
     }
     mostrarError(resultado.error);

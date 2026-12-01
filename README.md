@@ -82,6 +82,7 @@ La limpieza de datos hace esto:
 | Pacho | `pacho` |
 | Osney | `osney` |
 | Marleny | `marleny` |
+| Empleado | `empleado` (rol empleado) |
 
 - Las cuentas y contraseñas viven en **Supabase Auth**; el código no guarda ninguna contraseña ni hash.
   En Supabase cada usuario existe como `usuario@ciclovictoria.app` (ej. `pacho@ciclovictoria.app`).
@@ -89,6 +90,15 @@ La limpieza de datos hace esto:
 - **"Recordarme"** mantiene la sesión al cerrar el navegador. Sin esa opción, la sesión dura mientras la pestaña esté abierta.
 - **¿Olvidaste tu contraseña?** (en `login.html`): se cambia con el usuario y su **código de recuperación**. Supabase guarda solo el hash del código (`supabase-codigos.sql`, archivo privado que no está en GitHub).
 - **Perfil → Cambiar contraseña** y **Perfil → Restablecer contraseña de otro administrador** cambian la contraseña en Supabase: vale en todos los equipos.
+
+## Perfil de empleado (`empleado.html`)
+
+- Entra por el mismo `login.html` con el usuario `empleado` y llega a su propio panel.
+- Ve todos los productos con **precio al público, precio al por mayor y existencias**. No ve costos, márgenes, proveedores ni nada más del panel.
+- Arma un carrito (público o al por mayor, sin descuentos) y genera la cotización `COT-E0001`, `COT-E0002`… con su PDF.
+- Los admins las ven en **Cotizaciones → Cotizaciones de empleados** y con **Pasar a mis cotizaciones** la convierten en una cotización normal (con costo y utilidad) para aprobarla.
+- Seguridad: el servidor solo le entrega `catalogo_empleados` (lo genera el admin sin costos ni proveedor cada vez que cambia el inventario o entra al panel) y `cotizaciones_empleados`. Las políticas están en `supabase.sql`.
+- Alta en Supabase: **Authentication → Users → Add user** con `empleado@ciclovictoria.app` (*Auto Confirm User*). Su contraseña se puede restablecer desde **Perfil** de cualquier admin.
 
 ## Guardado en la nube (Supabase)
 

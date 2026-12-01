@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CicloVictoria · Empleados</title>
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      var sesion = null;
+      try { sesion = JSON.parse(sessionStorage.getItem("cv_sesion")) || JSON.parse(localStorage.getItem("cv_sesion")); } catch (e) {}
+      if (!sesion) location.replace("login.html");
+      else if (sesion.rol === "admin") location.replace("admin.html");
+      else if (sesion.rol !== "empleado") location.replace("login.html");
+      try { if (JSON.parse(localStorage.getItem("cv_tema")) === "oscuro") document.documentElement.dataset.tema = "oscuro"; } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/animaciones.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body class="pagina-admin">
+  <a class="solo-lector" href="#contenido">Saltar al contenido</a>
+
+  <div class="barra-superior">
+    <div class="contenedor">
+      <span><span class="texto-largo">Panel de empleados</span><span class="texto-corto">Empleados</span> <span class="punto" aria-hidden="true">●</span></span>
+      <a href="index.html" class="enlace-barra" aria-label="Ver catálogo público"><span class="texto-largo">Ver catálogo público </span><span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+
+  <header class="header" id="header">
+    <div class="contenedor">
+      <div id="logo"></div>
+      <nav class="nav" id="nav" aria-label="Secciones">
+        <ul>
+          <li><a class="nav-enlace" href="#productos" data-seccion="productos">Productos</a></li>
+          <li><a class="nav-enlace" href="#cotizaciones" data-seccion="cotizaciones">Cotizaciones</a></li>
+        </ul>
+      </nav>
+      <div class="caja-usuario">
+        <div id="ficha-usuario"></div>
+        <button type="button" class="boton-icono boton-hamburguesa" id="boton-menu" aria-label="Abrir menú" aria-expanded="false"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section data-seccion="productos" class="contenedor seccion" aria-labelledby="titulo-productos">
+      <div class="cabecera-seccion">
+        <div>
+          <h1 id="titulo-productos" style="font-size:clamp(24px,3.4vw,34px)">Productos y precios</h1>
+          <p id="info-precios">Precios al público y al por mayor. Usa AGREGAR para armar una cotización.</p>
+        </div>
+        <div class="segmentado" role="group" aria-label="Línea" id="filtro-linea">
+          <button type="button" data-valor="Todas" aria-pressed="true">Todas</button>
+          <button type="button" data-valor="Bicicleta" aria-pressed="false">Bicicletas</button>
+          <button type="button" data-valor="Moto" aria-pressed="false">Motos</button>
+        </div>
+      </div>
+
+      <div class="buscadores-catalogo" role="search">
+        <div class="buscador">
+          <label for="buscar-texto" class="solo-lector">Buscar por descripción</label>
+          <input id="buscar-texto" type="search" placeholder="Buscar por descripción" autocomplete="off">
+          <span class="lupa" aria-hidden="true"></span>
+        </div>
+        <div class="buscador">
+          <label for="buscar-referencia" class="solo-lector">Buscar por referencia</label>
+          <input id="buscar-referencia" type="search" placeholder="Buscar por referencia" autocomplete="off">
+          <span class="lupa" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="barra-resultados">
+        <div class="grupo">
+          <div class="segmentado" role="group" aria-label="Existencia" id="filtro-existencia">
+            <button type="button" data-valor="con" aria-pressed="true">Con existencia</button>
+            <button type="button" data-valor="todos" aria-pressed="false">Todos</button>
+          </div>
+          <span class="contador-resultados" id="contador-resultados" aria-live="polite"></span>
+        </div>
+        <div class="grupo">
+          <label for="filtro-categoria" class="etiqueta">Categoría</label>
+          <select id="filtro-categoria" class="entrada" style="width:auto"></select>
+        </div>
+      </div>
+      <div class="lista-productos" id="lista-productos"></div>
+      <div class="cargar-mas"><button type="button" class="boton boton-secundario" id="cargar-mas" hidden>Cargar más</button></div>
+    </section>
+
+    <section data-seccion="cotizaciones" class="contenedor seccion" hidden aria-labelledby="titulo-cotizaciones">
+      <div class="cabecera-seccion">
+        <div>
+          <h1 id="titulo-cotizaciones" style="font-size:clamp(24px,3.4vw,34px)">Mis cotizaciones</h1>
+          <p>Las cotizaciones que hagas aquí también las ven los administradores.</p>
+        </div>
+        <div class="barra-herramientas">
+          <button type="button" class="boton boton-secundario" id="recargar-cotizaciones">Actualizar</button>
+          <button type="button" class="boton boton-acento" id="abrir-carrito">Abrir carrito</button>
+        </div>
+      </div>
+      <div id="lista-cotizaciones"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script type="module" src="js/empleado.js"></script>
+</body>
+</html>
