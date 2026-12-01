@@ -37,6 +37,10 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------- Seguridad (RLS) ----------
+grant usage on schema public to anon, authenticated;
+grant select on public.datos to anon;
+grant select, insert, update, delete on public.datos to authenticated;
+
 alter table public.datos enable row level security;
 alter table public.administradores enable row level security;
 alter table public.codigos_recuperacion enable row level security;  -- sin políticas: nadie la lee desde la web
